@@ -16,6 +16,13 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, attrs):
+        # Django's ModelBackend already rejects an inactive user before ever
+        # returning one (it checks is_active internally), so there's no
+        # separate branch to distinguish "wrong password" from "deactivated
+        # account" here — and that's the right call anyway: a distinct
+        # message would leak account status to anyone probing an email
+        # address, the same enumeration risk ForgotPasswordView deliberately
+        # avoids below with its always-identical response.
         user = authenticate(
             request=self.context.get("request"),
             username=attrs["email"],
@@ -23,8 +30,6 @@ class LoginSerializer(serializers.Serializer):
         )
         if user is None:
             raise serializers.ValidationError("Invalid email or password.")
-        if not user.is_active:
-            raise serializers.ValidationError("This account has been deactivated.")
         attrs["user"] = user
         return attrs
 
