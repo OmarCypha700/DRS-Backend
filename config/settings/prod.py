@@ -27,6 +27,14 @@ if env.bool("BEHIND_TLS_PROXY", default=False):
 AUTH_COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+# The frontend (Vercel) and backend (PythonAnywhere) are different sites,
+# not just different ports like local dev — SameSite=Lax cookies are stored
+# fine on a cross-site response but never sent back on the subsequent
+# cross-site fetch/XHR calls that follow, so login/register would appear to
+# succeed and then silently not persist. CSRF_COOKIE_SAMESITE has no env
+# hook elsewhere in the codebase (unlike AUTH_COOKIE_SAMESITE), so it's set
+# directly here rather than left on Django's Lax default.
+CSRF_COOKIE_SAMESITE = "None"
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=31536000)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
