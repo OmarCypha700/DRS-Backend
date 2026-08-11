@@ -26,16 +26,19 @@ from .serializers import (
 
 
 class CsrfCookieView(APIView):
-    """Ensures the (non-HttpOnly) csrftoken cookie is set so the frontend can
-    read it and attach X-CSRFToken to subsequent unsafe requests. Call once
-    on app boot, before login.
+    """Sets the (non-HttpOnly) csrftoken cookie AND returns its value in the
+    body. The frontend attaches that value as X-CSRFToken on subsequent
+    unsafe requests — it can't just read the cookie itself when frontend and
+    backend are on different domains (Vercel + PythonAnywhere here), since
+    document.cookie can never see a cookie set for a different domain no
+    matter what CORS/SameSite allows for request headers. Call once on app
+    boot, before login.
     """
 
     permission_classes = [AllowAny]
 
     def get(self, request):
-        get_token(request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response({"csrfToken": get_token(request)})
 
 
 class LoginView(APIView):
@@ -48,8 +51,8 @@ class LoginView(APIView):
         user = serializer.validated_data["user"]
 
         refresh = RefreshToken.for_user(user)
-        get_token(request)  # rotates the CSRF cookie into this authenticated response too
-        response = Response({"user": UserSerializer(user).data}, status=status.HTTP_200_OK)
+        csrf_token = get_token(request)  # rotates the CSRF cookie into this authenticated response too
+        response = Response({"user": UserSerializer(user).data, "csrfToken": csrf_token}, status=status.HTTP_200_OK)
         set_auth_cookies(response, str(refresh.access_token), str(refresh))
         return response
 
@@ -68,8 +71,8 @@ class RegisterView(APIView):
         user = serializer.save()
 
         refresh = RefreshToken.for_user(user)
-        get_token(request)
-        response = Response({"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+        csrf_token = get_token(request)
+        response = Response({"user": UserSerializer(user).data, "csrfToken": csrf_token}, status=status.HTTP_201_CREATED)
         set_auth_cookies(response, str(refresh.access_token), str(refresh))
         return response
 

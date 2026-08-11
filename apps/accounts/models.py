@@ -79,11 +79,10 @@ class ApplicantProfile(BaseModel):
 
     @property
     def is_complete(self):
-        # year_started is deliberately excluded — optional per the
-        # application requirements, unlike the rest of these fields.
         return bool(
             self.index_number
             and self.program
+            and self.year_started
             and self.year_completed
             and self.address
             and self.user.phone

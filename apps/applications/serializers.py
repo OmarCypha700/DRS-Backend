@@ -129,11 +129,11 @@ class ApplicationWriteSerializer(serializers.ModelSerializer):
     # These are the details needed to actually retrieve the document —
     # required for every application, self or third-party, since a
     # self-request still needs its own record of who/where to deliver to.
-    # year_started is deliberately excluded, per the application requirements.
     REQUIRED_SUBJECT_FIELDS = {
         "subject_full_name": "Full name",
         "subject_index_number": "Index number",
         "subject_program": "Program",
+        "subject_year_started": "Year started",
         "subject_year_completed": "Year completed",
         "subject_phone": "Phone number",
         "subject_address": "Address",
