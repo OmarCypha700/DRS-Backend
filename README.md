@@ -6,10 +6,12 @@ school documents (transcripts, certificates, letters).
 
 ## Tech stack
 
-- Django 5, Django REST Framework
+- Django 5.2 (LTS), Django REST Framework
+- `django-unfold` admin theme
 - JWT authentication via HttpOnly cookies (`djangorestframework-simplejwt`)
 - SQLite for local development, PostgreSQL in production
 - Paystack for payments
+- Web Push notifications (`pywebpush`, VAPID)
 - `django-filter`, `openpyxl` (report exports), `whitenoise` (prod static files)
 
 ## Project layout
@@ -22,7 +24,7 @@ apps/
   documents/       DocumentType (Super Admin-managed pricing)
   applications/    Application/ApplicationItem/StatusHistory, reports, exports
   payments/        PaystackConfig, Payment, Paystack integration
-  notifications/   Notification model + in-app/email delivery
+  notifications/   Notification, PushSubscription + in-app/email/web-push delivery
   audit/           AuditLog (payment events)
 config/
   settings/        base.py (shared) + dev.py / prod.py
@@ -64,6 +66,26 @@ Payments are institution-owned: create a `PaystackConfig` row per
 institution via Django Admin with that institution's Paystack **test** keys.
 There is no global Paystack key in settings.
 
+### Web Push
+
+Generate a VAPID key pair per environment (dev and prod need their own —
+rotating them invalidates every existing `PushSubscription`):
+
+```bash
+python -c "from py_vapid import Vapid02; v = Vapid02(); v.generate_keys(); print(v.private_pem().decode()); print(v.public_pem().decode())"
+```
+
+Set `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_ADMIN_EMAIL`. The
+frontend's `NEXT_PUBLIC_VAPID_PUBLIC_KEY` must match `VAPID_PUBLIC_KEY` here.
+
+### Admin
+
+`/admin/` uses the `django-unfold` theme (configured via `UNFOLD` in
+`config/settings/base.py`). Requires Django 5.1+ — Unfold's `{% component %}`
+tag hits [Django #35417](https://code.djangoproject.com/ticket/35417) (an
+unflattenable `context.new()`) on Django 5.0.x, which was only fixed starting
+in 5.1.
+
 ## Environment variables
 
 See `.env.example` for the full list. Notable ones:
@@ -77,6 +99,7 @@ See `.env.example` for the full list. Notable ones:
 | `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` | both | the frontend's origin(s) |
 | `FRONTEND_URL` | both | used to build links in emails (password reset, etc.) |
 | `BEHIND_TLS_PROXY` | prod only | set `True` only if a reverse proxy terminates TLS in front of Django — enables `SECURE_PROXY_SSL_HEADER` |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_ADMIN_EMAIL` | both | Web Push (see below) |
 
 ## Production deployment
 
@@ -107,4 +130,7 @@ All endpoints are under `/api/v1/`. Authentication is cookie-based JWT
 (`access_token` / `refresh_token`, both HttpOnly) — never sent in the
 response body, never read from `localStorage`. Unsafe requests (`POST`,
 `PATCH`, etc.) require an `X-CSRFToken` header matching the `csrftoken`
-cookie; call `GET /api/v1/auth/csrf/` once on frontend boot to obtain it.
+cookie; call `GET /api/v1/auth/csrf/` once on frontend boot and read the
+token from the **response body**, not `document.cookie` — the frontend and
+backend are on different domains in production, so JS can never read a
+cookie the backend set.

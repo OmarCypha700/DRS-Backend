@@ -1,16 +1,17 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin, TabularInline
 
 from .models import Application, ApplicationItem, StatusHistory
 
 
-class ApplicationItemInline(admin.TabularInline):
+class ApplicationItemInline(TabularInline):
     model = ApplicationItem
     extra = 0
     readonly_fields = ("document_type", "price", "quantity")
     can_delete = False
 
 
-class StatusHistoryInline(admin.TabularInline):
+class StatusHistoryInline(TabularInline):
     model = StatusHistory
     extra = 0
     readonly_fields = ("from_status", "to_status", "changed_by", "remarks", "created_at")
@@ -19,7 +20,7 @@ class StatusHistoryInline(admin.TabularInline):
 
 
 @admin.register(Application)
-class ApplicationAdmin(admin.ModelAdmin):
+class ApplicationAdmin(ModelAdmin):
     list_display = (
         "application_number",
         "applicant",

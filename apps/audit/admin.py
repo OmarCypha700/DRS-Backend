@@ -1,10 +1,11 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from .models import AuditLog
 
 
 @admin.register(AuditLog)
-class AuditLogAdmin(admin.ModelAdmin):
+class AuditLogAdmin(ModelAdmin):
     list_display = ("action", "model_name", "object_id", "user", "institution", "ip_address", "created_at")
     list_filter = ("institution", "action", "model_name")
     search_fields = ("action", "model_name", "object_id", "user__email")

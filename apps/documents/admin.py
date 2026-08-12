@@ -1,10 +1,11 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from .models import DocumentType
 
 
 @admin.register(DocumentType)
-class DocumentTypeAdmin(admin.ModelAdmin):
+class DocumentTypeAdmin(ModelAdmin):
     list_display = ("name", "code", "institution", "price", "is_active")
     list_filter = ("institution", "is_active")
     search_fields = ("name", "code")

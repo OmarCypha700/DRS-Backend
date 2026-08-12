@@ -6,6 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.urls import reverse_lazy
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -18,6 +19,10 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("SECRET_KEY")
 
 DJANGO_APPS = [
+    # Must load before django.contrib.admin — this is how unfold overrides
+    # the admin's templates/static assets rather than needing its own URLs
+    # or a separate AdminSite.
+    "unfold",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -189,3 +194,118 @@ FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", default="")
 VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", default="")
 VAPID_ADMIN_EMAIL = env("VAPID_ADMIN_EMAIL", default="admin@example.com")
+
+# ---------------------------------------------------------------------------
+# Django Admin theme (django-unfold) — Super Administrator's only UI, so
+# worth the sidebar being organized by the app groupings below rather than
+# unfold's default flat alphabetical model list.
+# ---------------------------------------------------------------------------
+UNFOLD = {
+    "SITE_TITLE": "DRS Admin",
+    "SITE_HEADER": "Document Request System",
+    "SITE_SUBHEADER": "Administration",
+    "SITE_URL": FRONTEND_URL,
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": False,
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "Overview",
+                "separator": True,
+                "items": [
+                    {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("admin:index")},
+                ],
+            },
+            {
+                "title": "Institutions",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Institutions",
+                        "icon": "apartment",
+                        "link": reverse_lazy("admin:institutions_institution_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Accounts",
+                "separator": True,
+                "items": [
+                    {"title": "Users", "icon": "people", "link": reverse_lazy("admin:accounts_user_changelist")},
+                    {
+                        "title": "Applicant Profiles",
+                        "icon": "badge",
+                        "link": reverse_lazy("admin:accounts_applicantprofile_changelist"),
+                    },
+                    {
+                        "title": "Registry Officer Profiles",
+                        "icon": "verified_user",
+                        "link": reverse_lazy("admin:accounts_registryofficerprofile_changelist"),
+                    },
+                    {"title": "Groups", "icon": "group", "link": reverse_lazy("admin:auth_group_changelist")},
+                ],
+            },
+            {
+                "title": "Documents & Applications",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Document Types",
+                        "icon": "description",
+                        "link": reverse_lazy("admin:documents_documenttype_changelist"),
+                    },
+                    {
+                        "title": "Applications",
+                        "icon": "assignment",
+                        "link": reverse_lazy("admin:applications_application_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Payments",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Paystack Configs",
+                        "icon": "settings",
+                        "link": reverse_lazy("admin:payments_paystackconfig_changelist"),
+                    },
+                    {
+                        "title": "Payments",
+                        "icon": "payments",
+                        "link": reverse_lazy("admin:payments_payment_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Notifications",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Notifications",
+                        "icon": "notifications",
+                        "link": reverse_lazy("admin:notifications_notification_changelist"),
+                    },
+                    {
+                        "title": "Push Subscriptions",
+                        "icon": "notifications_active",
+                        "link": reverse_lazy("admin:notifications_pushsubscription_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Audit",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Audit Log",
+                        "icon": "history",
+                        "link": reverse_lazy("admin:audit_auditlog_changelist"),
+                    },
+                ],
+            },
+        ],
+    },
+}
