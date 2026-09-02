@@ -23,3 +23,23 @@ class DocumentType(InstitutionOwnedModel):
 
     def __str__(self):
         return f"{self.name} ({self.institution.name})"
+
+
+class Program(InstitutionOwnedModel):
+    """Managed by the Super Administrator via Django Admin only — powers the
+    program dropdown on the applicant profile and application forms.
+    """
+
+    name = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+
+    class Meta(InstitutionOwnedModel.Meta):
+        verbose_name = "Program"
+        verbose_name_plural = "Programs"
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["institution", "name"], name="unique_program_name_per_institution")
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.institution.name})"
