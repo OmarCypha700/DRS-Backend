@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .authentication import enforce_csrf
 from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User
 from .serializers import (
@@ -82,6 +83,13 @@ class RefreshView(APIView):
     throttle_scope = "auth"
 
     def post(self, request):
+        # Called precisely when the access-token cookie is missing/expired —
+        # i.e. the one case CookieJWTAuthentication's own CSRF enforcement
+        # never runs for (see apps.accounts.authentication.enforce_csrf).
+        # This endpoint rotates/blacklists the refresh token from an ambient
+        # cookie, so it needs that same CSRF check explicitly.
+        enforce_csrf(request)
+
         raw_refresh = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
         if raw_refresh is None:
             return Response({"detail": "Refresh token missing."}, status=status.HTTP_401_UNAUTHORIZED)
@@ -112,6 +120,12 @@ class LogoutView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        # Reachable with no valid access-token cookie (that's the normal
+        # case — the user is logging out), so, like RefreshView, this needs
+        # its own explicit CSRF check rather than relying on
+        # CookieJWTAuthentication's incidental one.
+        enforce_csrf(request)
+
         raw_refresh = request.COOKIES.get(settings.AUTH_COOKIE_REFRESH)
         if raw_refresh:
             try:

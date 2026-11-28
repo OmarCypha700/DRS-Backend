@@ -10,3 +10,4 @@ media/
 *.log
 .claude
 DEPLOYMENT.md
+brag-output/
