@@ -8,6 +8,8 @@ from pathlib import Path
 import environ
 from django.urls import reverse_lazy
 
+from .validators import application_number_prefix
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 env = environ.Env()
@@ -41,6 +43,8 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "apps.core",
+    # No models any more; kept installed because other apps' historical
+    # migrations depend on its migrations.
     "apps.institutions",
     "apps.accounts",
     "apps.documents",
@@ -182,14 +186,24 @@ CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
 # Used to build links that point back at the frontend (e.g. password reset emails).
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
 
-# Paystack credentials are institution-owned and live in PaystackConfig
-# (Django Admin only) — there is no global key here. Webhook signatures are
-# verified with that same per-institution secret key.
+# Each institution runs its own deployment and database, so configuration
+# that used to live per-institution in the database now lives in each
+# deployment's environment.
+
+# Prefix for application numbers (PREFIX-YYYY-000001). Set it to the prefix
+# a deployment already uses so numbering continues where it left off.
+APPLICATION_NUMBER_PREFIX = application_number_prefix(env("APPLICATION_NUMBER_PREFIX", default="APP"))
+
+# Paystack. The secret key authenticates API calls and verifies webhook
+# signatures, so it is only ever read from the environment — never stored in
+# the database, admin, or API responses. Empty here so local dev can run
+# without payments; prod.py requires and validates it.
+PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="")
+PAYSTACK_CURRENCY = env("PAYSTACK_CURRENCY", default="GHS")
 
 # ---------------------------------------------------------------------------
-# Web Push (VAPID) — global, unlike Paystack: there's one push identity for
-# the whole deployment, not per-institution. No fallback default; a missing
-# key should fail loud in webpush.py rather than silently skip sending.
+# Web Push (VAPID) — one push identity per deployment. When the private key
+# is empty, webpush.py skips sending.
 # ---------------------------------------------------------------------------
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", default="")
 VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", default="")
@@ -216,17 +230,6 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("admin:index")},
-                ],
-            },
-            {
-                "title": "Institutions",
-                "separator": True,
-                "items": [
-                    {
-                        "title": "Institutions",
-                        "icon": "apartment",
-                        "link": reverse_lazy("admin:institutions_institution_changelist"),
-                    },
                 ],
             },
             {
@@ -267,11 +270,6 @@ UNFOLD = {
                 "title": "Payments",
                 "separator": True,
                 "items": [
-                    {
-                        "title": "Paystack Configs",
-                        "icon": "settings",
-                        "link": reverse_lazy("admin:payments_paystackconfig_changelist"),
-                    },
                     {
                         "title": "Payments",
                         "icon": "payments",

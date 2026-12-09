@@ -13,16 +13,3 @@ class BaseModel(models.Model):
     class Meta:
         abstract = True
         ordering = ["-created_at"]
-
-
-class InstitutionOwnedModel(BaseModel):
-    """Abstract base for every model scoped to a single institution (multi-tenancy boundary)."""
-
-    institution = models.ForeignKey(
-        "institutions.Institution",
-        on_delete=models.PROTECT,
-        related_name="%(class)ss",
-    )
-
-    class Meta(BaseModel.Meta):
-        abstract = True

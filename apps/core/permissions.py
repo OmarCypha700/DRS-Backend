@@ -1,4 +1,4 @@
-from rest_framework.permissions import BasePermission, SAFE_METHODS
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 
 class IsApplicant(BasePermission):
@@ -26,16 +26,6 @@ class IsOwner(BasePermission):
     def has_object_permission(self, request, view, obj):
         owner = getattr(obj, "applicant", None) or getattr(obj, "user", None)
         return owner == request.user
-
-
-class IsSameInstitution(BasePermission):
-    """Object-level: blocks cross-tenant access even if an id is guessed."""
-
-    message = "This resource does not belong to your institution."
-
-    def has_object_permission(self, request, view, obj):
-        institution = getattr(obj, "institution", None)
-        return institution is not None and institution == getattr(request.user, "institution", None)
 
 
 class ReadOnly(BasePermission):

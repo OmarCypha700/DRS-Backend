@@ -6,7 +6,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
-from apps.core.mixins import InstitutionScopedQuerySetMixin
 from apps.core.permissions import IsApplicant, IsRegistryOfficer
 from apps.notifications.services import notify_new_submission, notify_status_change
 
@@ -25,7 +24,6 @@ from .serializers import (
     RegistryStatusUpdateSerializer,
     validate_status_transition,
 )
-
 
 _UNSET = object()
 
@@ -58,8 +56,8 @@ def _drop_stale_prefetch_cache(application):
 
 class ApplicationViewSet(ModelViewSet):
     """Applicant self-service only — an applicant sees and manages exactly
-    their own applications. The registry-wide view over an institution's
-    applications is a separate viewset (Phase 6), not a role branch here.
+    their own applications. The registry view over all applications is a
+    separate viewset, not a role branch here.
     """
 
     permission_classes = [IsAuthenticated, IsApplicant]
@@ -114,7 +112,7 @@ class ApplicationViewSet(ModelViewSet):
         if not application.items.exists():
             raise PermissionDenied("An application must include at least one document before it can be submitted.")
         if application.total_amount > 0:
-            raise PermissionDenied("This application requires payment — use Pay and Submit.")
+            raise PermissionDenied("This application requires payment. Use Pay and Submit.")
 
         application.record_status_change(to_status=ApplicationStatus.SUBMITTED, changed_by=request.user)
         application.submitted_at = timezone.now()
@@ -132,17 +130,17 @@ class ApplicationViewSet(ModelViewSet):
         """
         application = self.get_object()
         if application.status not in APPLICANT_DELETABLE_STATUSES:
-            raise PermissionDenied("This application can no longer be deleted — it's already being processed.")
+            raise PermissionDenied("This application can no longer be deleted. It’s already being processed.")
         if application.status == ApplicationStatus.SUBMITTED and application.payment_status == PaymentStatus.PAID:
             raise PermissionDenied(
-                "This application has already been paid for — contact the registry office to cancel it."
+                "This application has already been paid for. Contact the registry office to cancel it."
             )
         application.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class RegistryApplicationViewSet(InstitutionScopedQuerySetMixin, ReadOnlyModelViewSet):
-    """Institution-wide review for registry officers. Read-only over the
+class RegistryApplicationViewSet(ReadOnlyModelViewSet):
+    """Review of every application for registry officers. Read-only over the
     application itself — the only write path is the `status` action, which
     keeps status transitions funneled through record_status_change() rather
     than allowing a free-form PATCH that could silently skip the audit trail.

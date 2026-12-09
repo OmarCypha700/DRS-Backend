@@ -1,0 +1,25 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["apps"]
+addopts = "-ra --cov=apps --cov-report=term-missing --cov-report=xml"
+filterwarnings = [
+    # whitenoise warns when STATIC_ROOT hasn't been collected, which it never is in tests.
+    "ignore:No directory at:UserWarning",
+]
+
+[tool.coverage.run]
+omit = ["*/migrations/*", "*/tests/*"]
+
+[tool.ruff]
+line-length = 119
+extend-exclude = ["*/migrations/*", "brag-output"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+# Line length is a formatting concern; this lint step is for catching bugs.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Django's layered settings deliberately use `from .base import *`.
+"config/settings/*.py" = ["F405"]

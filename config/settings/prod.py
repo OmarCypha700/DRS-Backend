@@ -1,6 +1,13 @@
 from .base import *  # noqa: F401,F403
+from .validators import paystack_secret_key
 
 DEBUG = False
+
+# Required in production — no default, so a deploy without it fails at startup
+# instead of silently failing payments.
+PAYSTACK_SECRET_KEY = paystack_secret_key(
+    env("PAYSTACK_SECRET_KEY"), allow_test_keys=env.bool("PAYSTACK_ALLOW_TEST_KEYS", default=False)
+)
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 

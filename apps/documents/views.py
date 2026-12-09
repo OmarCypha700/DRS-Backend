@@ -1,13 +1,11 @@
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
-from apps.core.mixins import InstitutionScopedQuerySetMixin
-
 from .models import DocumentType, Program
 from .serializers import DocumentTypeSerializer, ProgramSerializer
 
 
-class DocumentTypeViewSet(InstitutionScopedQuerySetMixin, ReadOnlyModelViewSet):
+class DocumentTypeViewSet(ReadOnlyModelViewSet):
     """Read-only for everyone — document types and pricing are configured
     by the Super Administrator via Django Admin only.
     """
@@ -18,7 +16,7 @@ class DocumentTypeViewSet(InstitutionScopedQuerySetMixin, ReadOnlyModelViewSet):
     queryset = DocumentType.objects.filter(is_active=True)
 
 
-class ProgramViewSet(InstitutionScopedQuerySetMixin, ReadOnlyModelViewSet):
+class ProgramViewSet(ReadOnlyModelViewSet):
     """Read-only for everyone — programs are configured by the Super
     Administrator via Django Admin only. Powers the program dropdown on the
     applicant profile and application forms.

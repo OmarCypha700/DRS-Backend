@@ -1,35 +1,16 @@
 from django.db import models
 
 from apps.applications.constants import PaymentStatus
-from apps.core.models import BaseModel, InstitutionOwnedModel
+from apps.core.models import BaseModel
 
 
-class PaystackConfig(InstitutionOwnedModel):
-    """Institution-owned Paystack credentials — Super Administrator only,
-    managed exclusively via Django Admin. Never serialized or exposed
-    through any API; only read server-side when calling Paystack.
-    """
-
-    institution = models.OneToOneField(
-        "institutions.Institution", on_delete=models.CASCADE, related_name="paystack_config"
-    )
-    public_key = models.CharField(max_length=255)
-    secret_key = models.CharField(max_length=255)
-    currency = models.CharField(max_length=3, default="GHS")
-    is_live = models.BooleanField(default=False)
-
-    class Meta(InstitutionOwnedModel.Meta):
-        verbose_name = "Paystack Configuration"
-        verbose_name_plural = "Paystack Configurations"
-
-    def __str__(self):
-        return f"Paystack config for {self.institution.name}"
-
-
-class Payment(InstitutionOwnedModel):
+class Payment(BaseModel):
     """One payment per application. A failed attempt can be re-initialized —
     reference is regenerated and status returns to PENDING — rather than
     creating a second Payment row, preserving the one-to-one invariant.
+
+    Paystack credentials are deliberately not modelled: they are read from the
+    environment (settings.PAYSTACK_SECRET_KEY) and never stored in the database.
     """
 
     # CASCADE, not PROTECT — applicants can delete a DRAFT with a failed or
@@ -46,7 +27,7 @@ class Payment(InstitutionOwnedModel):
     paystack_transaction_id = models.CharField(max_length=64, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
 
-    class Meta(InstitutionOwnedModel.Meta):
+    class Meta(BaseModel.Meta):
         verbose_name = "Payment"
         verbose_name_plural = "Payments"
 

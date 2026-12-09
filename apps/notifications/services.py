@@ -11,9 +11,8 @@ from .webpush import send_web_push
 logger = logging.getLogger(__name__)
 
 
-def _create(*, recipient, institution, notification_type, title, message, application=None):
+def _create(*, recipient, notification_type, title, message, application=None):
     notification = Notification.objects.create(
-        institution=institution,
         recipient=recipient,
         application=application,
         notification_type=notification_type,
@@ -80,9 +79,8 @@ def notify_status_change(application, *, changed_by, remarks=""):
 
     return _create(
         recipient=application.applicant,
-        institution=application.institution,
         notification_type=NotificationType.STATUS_CHANGE,
-        title=f"Application {application.application_number} — {status_label}",
+        title=f"Application {application.application_number}: {status_label}",
         message=message,
         application=application,
     )
@@ -93,11 +91,10 @@ def notify_payment_received(payment):
     application = payment.application
     return _create(
         recipient=application.applicant,
-        institution=application.institution,
         notification_type=NotificationType.PAYMENT_RECEIVED,
         title=f"Payment received for {application.application_number}",
         message=(
-            f"We've received your payment of {payment.amount} {payment.currency} "
+            f"We’ve received your payment of {payment.currency} {payment.amount} "
             f"for application {application.application_number}."
         ),
         application=application,
@@ -105,17 +102,11 @@ def notify_payment_received(payment):
 
 
 def notify_new_submission(application):
-    """Registry-facing — every active registry officer at the institution
-    gets one notification (typically just one today, but the architecture
-    supports more).
-    """
-    officers = User.objects.filter(
-        institution=application.institution, role=UserRole.REGISTRY_OFFICER, is_active=True
-    )
+    """Registry-facing — every active registry officer gets one notification."""
+    officers = User.objects.filter(role=UserRole.REGISTRY_OFFICER, is_active=True)
     notifications = [
         _create(
             recipient=officer,
-            institution=application.institution,
             notification_type=NotificationType.NEW_SUBMISSION,
             title=f"New application submitted: {application.application_number}",
             message=(

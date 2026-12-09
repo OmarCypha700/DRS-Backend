@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
@@ -142,11 +140,6 @@ class ApplicationWriteSerializer(serializers.ModelSerializer):
     def validate_items(self, value):
         if not value:
             raise serializers.ValidationError("An application must include at least one document.")
-
-        institution = self.context["request"].user.institution
-        for item in value:
-            if item["document_type"].institution_id != institution.id:
-                raise serializers.ValidationError("One or more selected documents are not offered by your institution.")
         return value
 
     def validate(self, attrs):
@@ -201,9 +194,8 @@ class ApplicationWriteSerializer(serializers.ModelSerializer):
             try:
                 with transaction.atomic():
                     application = Application.objects.create(
-                        institution=user.institution,
                         applicant=user,
-                        application_number=Application.generate_application_number(user.institution),
+                        application_number=Application.generate_application_number(),
                         status=ApplicationStatus.DRAFT,
                         **validated_data,
                     )
@@ -240,7 +232,7 @@ class ApplicationWriteSerializer(serializers.ModelSerializer):
 
 
 # ---------------------------------------------------------------------------
-# Registry officer — institution-wide review. Read-only over Application;
+# Registry officer — review of all applications. Read-only over Application;
 # the only write path is the dedicated status-update action below.
 # ---------------------------------------------------------------------------
 class ApplicantSummarySerializer(serializers.ModelSerializer):

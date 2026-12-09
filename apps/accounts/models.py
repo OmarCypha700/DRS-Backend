@@ -22,13 +22,6 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
     phone = models.CharField(max_length=32, blank=True)
 
     role = models.CharField(max_length=20, choices=UserRole.choices, null=True, blank=True)
-    institution = models.ForeignKey(
-        "institutions.Institution",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="users",
-    )
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
@@ -61,9 +54,6 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
 
 class ApplicantProfile(BaseModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="applicant_profile")
-    institution = models.ForeignKey(
-        "institutions.Institution", on_delete=models.PROTECT, related_name="applicant_profiles"
-    )
     index_number = models.CharField(max_length=64, blank=True)
     program = models.CharField(max_length=255, blank=True)
     year_started = models.PositiveIntegerField(null=True, blank=True)
@@ -91,9 +81,6 @@ class ApplicantProfile(BaseModel):
 
 class RegistryOfficerProfile(BaseModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="registry_officer_profile")
-    institution = models.ForeignKey(
-        "institutions.Institution", on_delete=models.PROTECT, related_name="registry_officer_profiles"
-    )
     employee_id = models.CharField(max_length=64, blank=True)
     department = models.CharField(max_length=255, blank=True)
 

@@ -17,15 +17,15 @@ from .models import ApplicantProfile, RegistryOfficerProfile, User
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin, ModelAdmin):
     ordering = ("email",)
-    list_display = ("email", "full_name", "role", "institution", "is_active", "is_staff")
-    list_filter = ("role", "institution", "is_active", "is_staff")
+    list_display = ("email", "full_name", "role", "is_active", "is_staff")
+    list_filter = ("role", "is_active", "is_staff")
     search_fields = ("email", "first_name", "last_name")
     readonly_fields = ("id", "date_joined", "last_login")
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Personal info", {"fields": ("first_name", "last_name", "phone")}),
-        ("Role & Institution", {"fields": ("role", "institution")}),
+        ("Role", {"fields": ("role",)}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
@@ -34,7 +34,7 @@ class UserAdmin(DjangoUserAdmin, ModelAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "password1", "password2", "role", "institution", "is_staff", "is_superuser"),
+                "fields": ("email", "password1", "password2", "role", "is_staff", "is_superuser"),
             },
         ),
     )
@@ -42,15 +42,13 @@ class UserAdmin(DjangoUserAdmin, ModelAdmin):
 
 @admin.register(ApplicantProfile)
 class ApplicantProfileAdmin(ModelAdmin):
-    list_display = ("user", "institution", "index_number", "program", "year_completed")
-    list_filter = ("institution",)
+    list_display = ("user", "index_number", "program", "year_completed")
     search_fields = ("user__email", "index_number", "program")
 
 
 @admin.register(RegistryOfficerProfile)
 class RegistryOfficerProfileAdmin(ModelAdmin):
-    list_display = ("user", "institution", "employee_id", "department")
-    list_filter = ("institution",)
+    list_display = ("user", "employee_id", "department")
     search_fields = ("user__email", "employee_id", "department")
 
 

@@ -1,8 +1,12 @@
 # Document Request System — Backend
 
-Django + Django REST Framework API for the Document Request System (DRS): a
-multi-institution SaaS for requesting, paying for, and tracking official
-school documents (transcripts, certificates, letters).
+Django + Django REST Framework API for the Document Request System (DRS), for
+requesting, paying for, and tracking official school documents (transcripts,
+certificates, letters).
+
+**One deployment per institution.** Each institution runs its own instance
+with its own database and its own `.env`; there is no multi-tenancy inside a
+deployment.
 
 ## Tech stack
 
@@ -18,12 +22,12 @@ school documents (transcripts, certificates, letters).
 
 ```
 apps/
-  core/            base model classes, pagination, permissions, health check
-  institutions/    Institution (the multi-tenancy boundary)
+  core/            base model, pagination, permissions, health check
+  institutions/    no models — kept only for migration history
   accounts/        custom User, applicant/registry profiles, cookie-JWT auth
-  documents/       DocumentType (Super Admin-managed pricing)
+  documents/       DocumentType (Super Admin-managed pricing), Program
   applications/    Application/ApplicationItem/StatusHistory, reports, exports
-  payments/        PaystackConfig, Payment, Paystack integration
+  payments/        Payment, Paystack integration
   notifications/   Notification, PushSubscription + in-app/email/web-push delivery
   audit/           AuditLog (payment events)
 config/
@@ -52,19 +56,30 @@ Development uses SQLite (`db.sqlite3`) — no external database or Docker
 required. `DJANGO_SETTINGS_MODULE` defaults to `config.settings.dev` via
 `manage.py`.
 
-### Seeding an institution
+### Seeding data
 
-The system is multi-tenant, but registration always joins the sole *active*
-`Institution`. Create one (and a `DocumentType` or two) via Django Admin at
-`/admin/`, or via `manage.py shell`. Registry officers are **provisioned via
-Django Admin only** — there is no self-registration path for that role, by
-design.
+Create a `DocumentType` or two via Django Admin at `/admin/`. Registry
+officers are **provisioned via Django Admin only** — there is no
+self-registration path for that role, by design.
 
 ### Paystack
 
-Payments are institution-owned: create a `PaystackConfig` row per
-institution via Django Admin with that institution's Paystack **test** keys.
-There is no global Paystack key in settings.
+The Paystack secret key is read **only** from the environment
+(`PAYSTACK_SECRET_KEY`) — it is never stored in the database, shown in the
+admin, or returned by the API. Locally, use a test key (`sk_test_...`); with no
+key set, payment endpoints return 503. Production refuses to start without a
+key, with a public key (`pk_...`) pasted by mistake, or with a test key unless
+`PAYSTACK_ALLOW_TEST_KEYS=True` (for staging only).
+
+### Testing
+
+```bash
+pytest          # tests + coverage, using config.settings.test
+ruff check .    # lint
+```
+
+CI (`.github/workflows/ci.yml`) runs both, plus `manage.py check` and a
+missing-migrations check, on every push to `main` and every pull request.
 
 ### Web Push
 
@@ -93,6 +108,10 @@ See `.env.example` for the full list. Notable ones:
 | Variable | Used by | Notes |
 |---|---|---|
 | `SECRET_KEY` | both | **Required**, no insecure fallback — startup fails without it |
+| `PAYSTACK_SECRET_KEY` | both | **Required in prod** (validated at startup); optional locally |
+| `PAYSTACK_CURRENCY` | both | default `GHS` |
+| `PAYSTACK_ALLOW_TEST_KEYS` | prod only | `True` only for non-production deployments using `sk_test_` keys |
+| `APPLICATION_NUMBER_PREFIX` | both | e.g. `TANOSO` → `TANOSO-2026-000001`; default `APP` |
 | `DJANGO_SETTINGS_MODULE` | both | `config.settings.dev` locally, `config.settings.prod` in production |
 | `DATABASE_URL` | prod only | PostgreSQL connection string |
 | `ALLOWED_HOSTS` | prod only | comma-separated |
@@ -111,10 +130,33 @@ python manage.py collectstatic --noinput
 gunicorn config.wsgi:application
 ```
 
+### Upgrading an existing deployment to single-tenant
+
+Deployments created before multi-tenancy was removed store their Paystack
+key in the database and derive application numbers from the institution
+slug. The upgrade migrations move both to `.env`:
+
+1. **Back up the database.**
+2. Add to `.env`:
+   - `PAYSTACK_SECRET_KEY` — the deployment's current secret key, from the
+     Paystack dashboard.
+   - `PAYSTACK_CURRENCY` — only if it isn't `GHS`.
+   - `APPLICATION_NUMBER_PREFIX` — the deployment's existing prefix (the part
+     before `-2026-…` in its current application numbers, e.g. `DEMO-UNI`),
+     so numbering continues instead of restarting.
+3. Deploy the new code, run `python manage.py migrate`, and restart. A guard
+   migration runs first and refuses to change anything if the database holds
+   more than one institution (their data would be merged), if a stored
+   Paystack config exists but `PAYSTACK_SECRET_KEY` isn't set, or if
+   `PAYSTACK_CURRENCY` doesn't match the stored currency.
+4. **Rotate the Paystack secret key** in the Paystack dashboard, put the new
+   key in `.env`, and restart: the old key sat in plaintext in the database
+   and in every backup of it, so only rotation actually retires it.
+
 - **Static files** (including Django Admin's CSS/JS) are served by
   `whitenoise` directly from the WSGI process — `collectstatic` must run as
   part of every deploy, or static assets will 404.
-- **Media files** (institution logos) are stored on local disk
+- **Media files** are stored on local disk
   (`MEDIA_ROOT`) by default. That's fine for a single-server deployment; for
   multi-server/ephemeral-filesystem hosting (most PaaS), swap in
   `django-storages` with an S3-compatible backend — this isn't wired up yet.

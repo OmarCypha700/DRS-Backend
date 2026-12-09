@@ -6,8 +6,6 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
 
-from apps.institutions.models import Institution
-
 from .models import ApplicantProfile, RegistryOfficerProfile, User, UserRole
 
 
@@ -48,12 +46,11 @@ class UserSerializer(serializers.ModelSerializer):
             "full_name",
             "phone",
             "role",
-            "institution",
             "is_active",
             "date_joined",
             "profile_complete",
         )
-        read_only_fields = ("id", "role", "institution", "is_active", "date_joined")
+        read_only_fields = ("id", "role", "is_active", "date_joined")
 
     def get_profile_complete(self, obj):
         profile = getattr(obj, "applicant_profile", None)
@@ -65,7 +62,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):
-    """Self-service subset of User fields — no role/institution/permission fields."""
+    """Self-service subset of User fields — no role/permission fields."""
 
     class Meta:
         model = User
@@ -109,20 +106,8 @@ class RegisterSerializer(serializers.Serializer):
         validated_data.pop("password_confirm")
         password = validated_data.pop("password")
 
-        # Single-institution deployment for now: new applicants join the
-        # only active institution. Multi-institution registration (subdomain
-        # or explicit selection) is a seam for a later phase, not a redesign.
-        institution = Institution.objects.filter(is_active=True).first()
-        if institution is None:
-            raise serializers.ValidationError("Registration is not available: no active institution is configured.")
-
-        user = User.objects.create_user(
-            password=password,
-            role=UserRole.APPLICANT,
-            institution=institution,
-            **validated_data,
-        )
-        ApplicantProfile.objects.create(user=user, institution=institution)
+        user = User.objects.create_user(password=password, role=UserRole.APPLICANT, **validated_data)
+        ApplicantProfile.objects.create(user=user)
         return user
 
 

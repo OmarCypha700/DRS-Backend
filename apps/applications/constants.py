@@ -9,7 +9,7 @@ class ApplicationStatus(models.TextChoices):
     # once submitted. Applicant-visible statuses are exactly the other four.
     DRAFT = "draft", "Draft"
     SUBMITTED = "submitted", "Submitted"
-    UNDER_REVIEW = "under_review", "Under Review"
+    UNDER_REVIEW = "under_review", "Under review"
     READY = "ready", "Ready"
     REJECTED = "rejected", "Rejected"
 
@@ -23,7 +23,7 @@ class PaymentStatus(models.TextChoices):
 
 class DeliveryMethod(models.TextChoices):
     EMAIL = "email", "Email"
-    PHYSICAL_COLLECTION = "physical_collection", "Physical Collection"
+    PHYSICAL_COLLECTION = "physical_collection", "Physical collection"
 
 
 # Statuses an applicant may still delete from — once registry starts working
