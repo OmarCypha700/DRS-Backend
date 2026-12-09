@@ -141,6 +141,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/min",
+        "branding": "300/min",
         # Generous floors, not a UX-facing limit — normal usage (dashboard
         # polling, paginated lists, bulk actions) sits far under these; this
         # is only meant to blunt scripted abuse of endpoints that don't have
@@ -215,8 +216,9 @@ VAPID_ADMIN_EMAIL = env("VAPID_ADMIN_EMAIL", default="admin@example.com")
 # unfold's default flat alphabetical model list.
 # ---------------------------------------------------------------------------
 UNFOLD = {
-    "SITE_TITLE": "DRS Admin",
-    "SITE_HEADER": "Document Request System",
+    # Dotted paths: unfold calls these per request, so a rename shows at once.
+    "SITE_TITLE": "apps.core.branding.admin_site_title",
+    "SITE_HEADER": "apps.core.branding.admin_site_header",
     "SITE_SUBHEADER": "Administration",
     "SITE_URL": FRONTEND_URL,
     "SHOW_HISTORY": True,
@@ -291,6 +293,13 @@ UNFOLD = {
                         "icon": "notifications_active",
                         "link": reverse_lazy("admin:notifications_pushsubscription_changelist"),
                     },
+                ],
+            },
+            {
+                "title": "Institution",
+                "separator": True,
+                "items": [
+                    {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_branding_changelist")},
                 ],
             },
             {

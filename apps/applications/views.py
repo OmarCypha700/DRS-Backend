@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -26,6 +27,17 @@ from .serializers import (
 )
 
 _UNSET = object()
+
+
+def _report_for(queryset, params):
+    def day(name):
+        # A malformed value has already been rejected or ignored by the filterset.
+        try:
+            return parse_date(params.get(name, ""))
+        except ValueError:
+            return None
+
+    return build_summary_report(queryset, start=day("submitted_after"), end=day("submitted_before"))
 
 
 def _apply_status_transition(application, *, changed_by, status, remarks="", estimated_completion_date=_UNSET):
@@ -237,12 +249,12 @@ class RegistryApplicationViewSet(ReadOnlyModelViewSet):
         over whatever the officer has filtered down to.
         """
         queryset = self.filter_queryset(self.get_queryset())
-        return Response(build_summary_report(queryset))
+        return Response(_report_for(queryset, request.query_params))
 
     @action(detail=False, methods=["get"], url_path="reports/export")
     def reports_export(self, request):
         queryset = self.filter_queryset(self.get_queryset())
-        report = build_summary_report(queryset)
+        report = _report_for(queryset, request.query_params)
 
         file_type = request.query_params.get("file_type", "csv").lower()
         if file_type == "xlsx":

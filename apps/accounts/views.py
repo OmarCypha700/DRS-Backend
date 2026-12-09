@@ -11,6 +11,8 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.core.models import Branding
+
 from .authentication import enforce_csrf
 from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User
@@ -164,7 +166,7 @@ class ForgotPasswordView(APIView):
             token = default_token_generator.make_token(user)
             reset_url = f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
             send_mail(
-                subject="Reset your Document Request System password",
+                subject=f"Reset your {Branding.load().system_name} password",
                 message=(
                     f"Hi {user.first_name or user.email},\n\n"
                     f"Use the link below to reset your password. This link expires shortly and "

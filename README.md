@@ -166,7 +166,38 @@ slug. The upgrade migrations move both to `.env`:
 - `GET /api/v1/health/` — unauthenticated, unthrottled, checks DB
   connectivity. Point your load balancer / uptime monitor at it.
 
+## Branding
+
+Each deployment brands itself; nothing about an institution is written into
+the code.
+
+- **Names, motto and logo:** Django admin, under Institution → Branding. The
+  logo takes PNG, JPEG or WebP up to 2 MB (SVG is refused: it can carry
+  script).
+- **Colour:** registry officers, in the web app under Settings. Any registry
+  officer can change it for everyone; each change is in the audit log.
+- Until these are set, the app shows "Document Request System", a built-in
+  mark and the default green.
+- Frontend pages re-read the branding within a minute of an admin change.
+
+**Deploying this to an existing site**
+
+1. Back end: `pip install -r requirements/base.txt`, `python manage.py
+   migrate`, `collectstatic`.
+2. Make sure `/media/` is served in production, or an uploaded logo will not
+   load. Django does not serve it with `DEBUG` off. On PythonAnywhere, add a
+   static files mapping: URL `/media/` to the project's `media` directory.
+3. In the admin, enter the institution name and motto and upload the crest
+   (the previous one is `public/tanoso.webp` in the frontend repository).
+4. Only then deploy the frontend, so the live site never shows the defaults.
+
+The landing page's screenshots keep the colours they were captured in, and the
+favicon and installed-app icons do not follow the uploaded logo.
+
 ## API
+
+- `GET /api/v1/branding/` is public. `PATCH /api/v1/branding/color/` is for
+  registry officers.
 
 All endpoints are under `/api/v1/`. Authentication is cookie-based JWT
 (`access_token` / `refresh_token`, both HttpOnly) — never sent in the
