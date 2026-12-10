@@ -26,13 +26,12 @@ class ApplicationAdmin(ModelAdmin):
         "applicant",
         "subject_full_name",
         "is_self_request",
-        "institution",
         "status",
         "payment_status",
         "total_amount",
         "submitted_at",
     )
-    list_filter = ("institution", "status", "payment_status", "delivery_method", "is_self_request")
+    list_filter = ("status", "payment_status", "delivery_method", "is_self_request")
     search_fields = ("application_number", "applicant__email", "subject_full_name", "subject_index_number")
     readonly_fields = ("id", "application_number", "total_amount", "created_at", "updated_at")
     inlines = [ApplicationItemInline, StatusHistoryInline]

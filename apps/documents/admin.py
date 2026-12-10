@@ -6,8 +6,8 @@ from .models import DocumentType, Program
 
 @admin.register(DocumentType)
 class DocumentTypeAdmin(ModelAdmin):
-    list_display = ("name", "code", "institution", "price", "is_active")
-    list_filter = ("institution", "is_active")
+    list_display = ("name", "code", "price", "is_active")
+    list_filter = ("is_active",)
     search_fields = ("name", "code")
     prepopulated_fields = {"code": ("name",)}
     readonly_fields = ("id", "created_at", "updated_at")
@@ -15,7 +15,7 @@ class DocumentTypeAdmin(ModelAdmin):
 
 @admin.register(Program)
 class ProgramAdmin(ModelAdmin):
-    list_display = ("name", "institution", "is_active")
-    list_filter = ("institution", "is_active")
+    list_display = ("name", "is_active")
+    list_filter = ("is_active",)
     search_fields = ("name",)
     readonly_fields = ("id", "created_at", "updated_at")

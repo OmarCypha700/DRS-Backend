@@ -21,8 +21,8 @@ def from_subunit(subunit_amount) -> float:
 
 class PaystackClient:
     """Thin wrapper over the two Paystack endpoints this system needs.
-    Instantiated per-request with the calling institution's own secret key —
-    never a global/shared key, since Paystack credentials are institution-owned.
+    Takes the secret key explicitly (settings.PAYSTACK_SECRET_KEY) rather than
+    reading settings itself, so callers decide when payments are configured.
     """
 
     def __init__(self, secret_key):

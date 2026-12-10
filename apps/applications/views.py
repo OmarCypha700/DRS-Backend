@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -6,7 +7,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
-from apps.core.mixins import InstitutionScopedQuerySetMixin
 from apps.core.permissions import IsApplicant, IsRegistryOfficer
 from apps.notifications.services import notify_new_submission, notify_status_change
 
@@ -23,11 +23,22 @@ from .serializers import (
     RegistryApplicationDetailSerializer,
     RegistryApplicationListSerializer,
     RegistryStatusUpdateSerializer,
+    ensure_documents_still_offered,
     validate_status_transition,
 )
 
-
 _UNSET = object()
+
+
+def _report_for(queryset, params):
+    def day(name):
+        # A malformed value has already been rejected or ignored by the filterset.
+        try:
+            return parse_date(params.get(name, ""))
+        except ValueError:
+            return None
+
+    return build_summary_report(queryset, start=day("submitted_after"), end=day("submitted_before"))
 
 
 def _apply_status_transition(application, *, changed_by, status, remarks="", estimated_completion_date=_UNSET):
@@ -58,8 +69,8 @@ def _drop_stale_prefetch_cache(application):
 
 class ApplicationViewSet(ModelViewSet):
     """Applicant self-service only — an applicant sees and manages exactly
-    their own applications. The registry-wide view over an institution's
-    applications is a separate viewset (Phase 6), not a role branch here.
+    their own applications. The registry view over all applications is a
+    separate viewset, not a role branch here.
     """
 
     permission_classes = [IsAuthenticated, IsApplicant]
@@ -113,8 +124,9 @@ class ApplicationViewSet(ModelViewSet):
             raise PermissionDenied("Only draft applications can be submitted.")
         if not application.items.exists():
             raise PermissionDenied("An application must include at least one document before it can be submitted.")
+        ensure_documents_still_offered(application)
         if application.total_amount > 0:
-            raise PermissionDenied("This application requires payment — use Pay and Submit.")
+            raise PermissionDenied("This application requires payment. Use Pay and Submit.")
 
         application.record_status_change(to_status=ApplicationStatus.SUBMITTED, changed_by=request.user)
         application.submitted_at = timezone.now()
@@ -132,17 +144,17 @@ class ApplicationViewSet(ModelViewSet):
         """
         application = self.get_object()
         if application.status not in APPLICANT_DELETABLE_STATUSES:
-            raise PermissionDenied("This application can no longer be deleted — it's already being processed.")
+            raise PermissionDenied("This application can no longer be deleted. It’s already being processed.")
         if application.status == ApplicationStatus.SUBMITTED and application.payment_status == PaymentStatus.PAID:
             raise PermissionDenied(
-                "This application has already been paid for — contact the registry office to cancel it."
+                "This application has already been paid for. Contact the registry office to cancel it."
             )
         application.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class RegistryApplicationViewSet(InstitutionScopedQuerySetMixin, ReadOnlyModelViewSet):
-    """Institution-wide review for registry officers. Read-only over the
+class RegistryApplicationViewSet(ReadOnlyModelViewSet):
+    """Review of every application for registry officers. Read-only over the
     application itself — the only write path is the `status` action, which
     keeps status transitions funneled through record_status_change() rather
     than allowing a free-form PATCH that could silently skip the audit trail.
@@ -239,12 +251,12 @@ class RegistryApplicationViewSet(InstitutionScopedQuerySetMixin, ReadOnlyModelVi
         over whatever the officer has filtered down to.
         """
         queryset = self.filter_queryset(self.get_queryset())
-        return Response(build_summary_report(queryset))
+        return Response(_report_for(queryset, request.query_params))
 
     @action(detail=False, methods=["get"], url_path="reports/export")
     def reports_export(self, request):
         queryset = self.filter_queryset(self.get_queryset())
-        report = build_summary_report(queryset)
+        report = _report_for(queryset, request.query_params)
 
         file_type = request.query_params.get("file_type", "csv").lower()
         if file_type == "xlsx":

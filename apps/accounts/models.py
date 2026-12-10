@@ -22,12 +22,12 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
     phone = models.CharField(max_length=32, blank=True)
 
     role = models.CharField(max_length=20, choices=UserRole.choices, null=True, blank=True)
-    institution = models.ForeignKey(
-        "institutions.Institution",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="users",
+    # Set only in Django admin: nothing in the API writes it, so officers
+    # cannot give it to themselves or each other.
+    can_manage_officers = models.BooleanField(
+        "Can manage officers",
+        default=False,
+        help_text="Lets a registry officer invite, deactivate and restore other officers.",
     )
 
     is_active = models.BooleanField(default=True)
@@ -61,9 +61,6 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
 
 class ApplicantProfile(BaseModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="applicant_profile")
-    institution = models.ForeignKey(
-        "institutions.Institution", on_delete=models.PROTECT, related_name="applicant_profiles"
-    )
     index_number = models.CharField(max_length=64, blank=True)
     program = models.CharField(max_length=255, blank=True)
     year_started = models.PositiveIntegerField(null=True, blank=True)
@@ -91,9 +88,6 @@ class ApplicantProfile(BaseModel):
 
 class RegistryOfficerProfile(BaseModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="registry_officer_profile")
-    institution = models.ForeignKey(
-        "institutions.Institution", on_delete=models.PROTECT, related_name="registry_officer_profiles"
-    )
     employee_id = models.CharField(max_length=64, blank=True)
     department = models.CharField(max_length=255, blank=True)
 

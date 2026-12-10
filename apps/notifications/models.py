@@ -1,15 +1,16 @@
 from django.db import models
 
-from apps.core.models import BaseModel, InstitutionOwnedModel
+from apps.core.models import BaseModel
 
 
 class NotificationType(models.TextChoices):
     STATUS_CHANGE = "status_change", "Status Change"
     PAYMENT_RECEIVED = "payment_received", "Payment Received"
     NEW_SUBMISSION = "new_submission", "New Submission"
+    STAFF_CHANGE = "staff_change", "Staff Change"
 
 
-class Notification(InstitutionOwnedModel):
+class Notification(BaseModel):
     """Recipient-agnostic — the same model serves applicants and registry
     officers alike, scoped entirely by `recipient`. No role branching needed
     on read; who gets notified is decided at creation time in
@@ -27,7 +28,7 @@ class Notification(InstitutionOwnedModel):
     read_at = models.DateTimeField(null=True, blank=True)
     email_sent = models.BooleanField(default=False)
 
-    class Meta(InstitutionOwnedModel.Meta):
+    class Meta(BaseModel.Meta):
         verbose_name = "Notification"
         verbose_name_plural = "Notifications"
 
@@ -37,8 +38,7 @@ class Notification(InstitutionOwnedModel):
 
 class PushSubscription(BaseModel):
     """One row per browser/device a user has enabled push on — a user can
-    have several. Not institution-owned like Notification: a subscription
-    belongs to the browser endpoint, not any one institution's data.
+    have several.
     """
 
     user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="push_subscriptions")

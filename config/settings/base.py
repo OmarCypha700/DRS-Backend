@@ -8,6 +8,8 @@ from pathlib import Path
 import environ
 from django.urls import reverse_lazy
 
+from .validators import application_number_prefix, brevo_email
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 env = environ.Env()
@@ -41,6 +43,8 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "apps.core",
+    # No models any more; kept installed because other apps' historical
+    # migrations depend on its migrations.
     "apps.institutions",
     "apps.accounts",
     "apps.documents",
@@ -59,7 +63,7 @@ MIDDLEWARE = [
     # dev-only convenience), and without this the Django Admin (the only UI
     # the Super Administrator role has) would render completely unstyled in
     # production. Media (user-uploaded files) is a separate concern — see
-    # the README for options there.
+    # docs/DEVELOPMENT.md for options there.
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -137,6 +141,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/min",
+        "branding": "300/min",
         # Generous floors, not a UX-facing limit — normal usage (dashboard
         # polling, paginated lists, bulk actions) sits far under these; this
         # is only meant to blunt scripted abuse of endpoints that don't have
@@ -158,6 +163,9 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    # Tokens carry a fingerprint of the password hash, so changing or resetting
+    # a password signs out every session that was opened with the old one.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 # ---------------------------------------------------------------------------
@@ -182,14 +190,36 @@ CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
 # Used to build links that point back at the frontend (e.g. password reset emails).
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
 
-# Paystack credentials are institution-owned and live in PaystackConfig
-# (Django Admin only) — there is no global key here. Webhook signatures are
-# verified with that same per-institution secret key.
+# Each institution runs its own deployment and database, so configuration
+# that used to live per-institution in the database now lives in each
+# deployment's environment.
+
+# Prefix for application numbers (PREFIX-YYYY-000001). Set it to the prefix
+# a deployment already uses so numbering continues where it left off.
+APPLICATION_NUMBER_PREFIX = application_number_prefix(env("APPLICATION_NUMBER_PREFIX", default="APP"))
+
+# Paystack. The secret key authenticates API calls and verifies webhook
+# signatures, so it is only ever read from the environment — never stored in
+# the database, admin, or API responses. Empty here so local dev can run
+# without payments; prod.py requires and validates it.
+PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="")
+PAYSTACK_CURRENCY = env("PAYSTACK_CURRENCY", default="GHS")
 
 # ---------------------------------------------------------------------------
-# Web Push (VAPID) — global, unlike Paystack: there's one push identity for
-# the whole deployment, not per-institution. No fallback default; a missing
-# key should fail loud in webpush.py rather than silently skip sending.
+# Email. With BREVO_API_KEY set, mail goes out through Brevo in dev and prod.
+# Without it, dev.py prints mail to the console and prod.py uses SMTP.
+# ---------------------------------------------------------------------------
+BREVO_API_KEY = env("BREVO_API_KEY", default="").strip()
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="") or "webmaster@localhost"
+# Seconds. A mail server that never answers must fail the request, not hang it.
+EMAIL_TIMEOUT = 10
+if BREVO_API_KEY:
+    brevo_email(BREVO_API_KEY, DEFAULT_FROM_EMAIL)
+    EMAIL_BACKEND = "apps.core.mail.BrevoEmailBackend"
+
+# ---------------------------------------------------------------------------
+# Web Push (VAPID) — one push identity per deployment. When the private key
+# is empty, webpush.py skips sending.
 # ---------------------------------------------------------------------------
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", default="")
 VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", default="")
@@ -201,8 +231,9 @@ VAPID_ADMIN_EMAIL = env("VAPID_ADMIN_EMAIL", default="admin@example.com")
 # unfold's default flat alphabetical model list.
 # ---------------------------------------------------------------------------
 UNFOLD = {
-    "SITE_TITLE": "DRS Admin",
-    "SITE_HEADER": "Document Request System",
+    # Dotted paths: unfold calls these per request, so a rename shows at once.
+    "SITE_TITLE": "apps.core.branding.admin_site_title",
+    "SITE_HEADER": "apps.core.branding.admin_site_header",
     "SITE_SUBHEADER": "Administration",
     "SITE_URL": FRONTEND_URL,
     "SHOW_HISTORY": True,
@@ -216,17 +247,6 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {"title": "Dashboard", "icon": "dashboard", "link": reverse_lazy("admin:index")},
-                ],
-            },
-            {
-                "title": "Institutions",
-                "separator": True,
-                "items": [
-                    {
-                        "title": "Institutions",
-                        "icon": "apartment",
-                        "link": reverse_lazy("admin:institutions_institution_changelist"),
-                    },
                 ],
             },
             {
@@ -268,11 +288,6 @@ UNFOLD = {
                 "separator": True,
                 "items": [
                     {
-                        "title": "Paystack Configs",
-                        "icon": "settings",
-                        "link": reverse_lazy("admin:payments_paystackconfig_changelist"),
-                    },
-                    {
                         "title": "Payments",
                         "icon": "payments",
                         "link": reverse_lazy("admin:payments_payment_changelist"),
@@ -293,6 +308,13 @@ UNFOLD = {
                         "icon": "notifications_active",
                         "link": reverse_lazy("admin:notifications_pushsubscription_changelist"),
                     },
+                ],
+            },
+            {
+                "title": "Institution",
+                "separator": True,
+                "items": [
+                    {"title": "Branding", "icon": "palette", "link": reverse_lazy("admin:core_branding_changelist")},
                 ],
             },
             {

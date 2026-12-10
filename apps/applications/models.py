@@ -1,14 +1,15 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from apps.core.models import BaseModel, InstitutionOwnedModel
+from apps.core.models import BaseModel
 
 from .constants import ApplicationStatus, DeliveryMethod, PaymentStatus
 
 
-class Application(InstitutionOwnedModel):
+class Application(BaseModel):
     # The account holder / requester — may or may not be the person whose
     # documents are being requested (a family member or friend can submit
     # on someone else's behalf). Who the documents are actually FOR is
@@ -43,7 +44,7 @@ class Application(InstitutionOwnedModel):
     completed_at = models.DateTimeField(null=True, blank=True)
     estimated_completion_date = models.DateField(null=True, blank=True)
 
-    class Meta(InstitutionOwnedModel.Meta):
+    class Meta(BaseModel.Meta):
         verbose_name = "Application"
         verbose_name_plural = "Applications"
 
@@ -51,23 +52,22 @@ class Application(InstitutionOwnedModel):
         return self.application_number
 
     @staticmethod
-    def generate_application_number(institution):
+    def generate_application_number():
         # Based on the highest existing sequence number, not a row count —
         # a count collides with an already-used number as soon as any
         # application in the sequence has been deleted (e.g. a cancelled
         # draft), since the count then undercounts what's actually taken.
         # The zero-padded suffix sorts correctly lexicographically, so the
         # lexicographic max is also the numeric max within a prefix+year.
-        prefix = (institution.slug or "APP")[:8].upper()
-        year = timezone.now().year
+        stem = f"{settings.APPLICATION_NUMBER_PREFIX}-{timezone.now().year}-"
         last_number = (
-            Application.objects.filter(institution=institution, created_at__year=year)
+            Application.objects.filter(application_number__startswith=stem)
             .order_by("-application_number")
             .values_list("application_number", flat=True)
             .first()
         )
-        next_seq = int(last_number.rsplit("-", 1)[-1]) + 1 if last_number else 1
-        return f"{prefix}-{year}-{next_seq:06d}"
+        next_seq = int(last_number.removeprefix(stem)) + 1 if last_number else 1
+        return f"{stem}{next_seq:06d}"
 
     def recalculate_total(self):
         total = self.items.aggregate(total=models.Sum(models.F("price") * models.F("quantity")))["total"]

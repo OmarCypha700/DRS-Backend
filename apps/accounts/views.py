@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
@@ -9,13 +11,19 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.utils import get_md5_hash_password
+
+from apps.audit.utils import log_action
+from apps.core.models import Branding
 
 from .authentication import enforce_csrf
 from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User
 from .serializers import (
     ApplicantProfileSerializer,
+    ChangePasswordSerializer,
     ForgotPasswordSerializer,
     LoginSerializer,
     RegisterSerializer,
@@ -24,6 +32,8 @@ from .serializers import (
     UserSerializer,
     UserUpdateSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class CsrfCookieView(APIView):
@@ -59,9 +69,7 @@ class LoginView(APIView):
 
 
 class RegisterView(APIView):
-    """Applicant self-registration. Registry officers are created via Django
-    Admin only, so this always produces an APPLICANT.
-    """
+    """Applicant self-registration, so this always produces an APPLICANT."""
 
     permission_classes = [AllowAny]
     throttle_scope = "auth"
@@ -76,6 +84,15 @@ class RegisterView(APIView):
         response = Response({"user": UserSerializer(user).data, "csrfToken": csrf_token}, status=status.HTTP_201_CREATED)
         set_auth_cookies(response, str(refresh.access_token), str(refresh))
         return response
+
+
+def _check_still_valid(refresh):
+    """simplejwt compares a token with the user's current password only when
+    authenticating an access token, so refreshing has to check it too.
+    """
+    user = User.objects.filter(pk=refresh.get(api_settings.USER_ID_CLAIM), is_active=True).first()
+    if user is None or refresh.get(api_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password):
+        raise TokenError("Token has been revoked.")
 
 
 class RefreshView(APIView):
@@ -96,6 +113,7 @@ class RefreshView(APIView):
 
         try:
             refresh = RefreshToken(raw_refresh)
+            _check_still_valid(refresh)
             new_access = str(refresh.access_token)
             if settings.SIMPLE_JWT.get("ROTATE_REFRESH_TOKENS"):
                 if settings.SIMPLE_JWT.get("BLACKLIST_AFTER_ROTATION"):
@@ -156,25 +174,31 @@ class ForgotPasswordView(APIView):
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        email = serializer.validated_data["email"].lower()
+        # Case-insensitive: accounts made in the admin keep the capitals typed there.
+        email = serializer.validated_data["email"]
 
-        user = User.objects.filter(email=email, is_active=True).first()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
         if user is not None:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             reset_url = f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
-            send_mail(
-                subject="Reset your Document Request System password",
-                message=(
-                    f"Hi {user.first_name or user.email},\n\n"
-                    f"Use the link below to reset your password. This link expires shortly and "
-                    f"can only be used once.\n\n{reset_url}\n\n"
-                    "If you didn't request this, you can safely ignore this email."
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
-                fail_silently=False,
-            )
+            try:
+                send_mail(
+                    subject=f"Reset your {Branding.load().system_name} password",
+                    message=(
+                        f"Hi {user.first_name or user.email},\n\n"
+                        f"Use the link below to reset your password. This link expires shortly and "
+                        f"can only be used once.\n\n{reset_url}\n\n"
+                        "If you didn't request this, you can safely ignore this email."
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                # An error response only for registered addresses would reveal
+                # which ones they are.
+                logger.exception("Failed to send a password reset email")
 
         return Response(self.GENERIC_RESPONSE)
 
@@ -190,6 +214,29 @@ class ResetPasswordView(APIView):
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
         return Response({"detail": "Your password has been reset. You can now sign in."})
+
+
+class ChangePasswordView(APIView):
+    """Changes the signed-in user's password. Every other session ends; this
+    one gets new tokens so it stays signed in.
+    """
+
+    permission_classes = [IsAuthenticated]
+    # Limits guessing the current password from a borrowed session.
+    throttle_scope = "auth"
+
+    def post(self, request):
+        user = request.user
+        serializer = ChangePasswordSerializer(data=request.data, context={"user": user})
+        serializer.is_valid(raise_exception=True)
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        log_action(request=request, action="password_changed", obj=user)
+
+        refresh = RefreshToken.for_user(user)
+        response = Response({"detail": "Your password has been changed.", "csrfToken": get_token(request)})
+        set_auth_cookies(response, str(refresh.access_token), str(refresh))
+        return response
 
 
 class ProfileView(APIView):

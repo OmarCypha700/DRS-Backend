@@ -7,7 +7,7 @@ from .models import Notification, PushSubscription
 @admin.register(Notification)
 class NotificationAdmin(ModelAdmin):
     list_display = ("title", "recipient", "notification_type", "is_read", "email_sent", "created_at")
-    list_filter = ("institution", "notification_type", "is_read", "email_sent")
+    list_filter = ("notification_type", "is_read", "email_sent")
     search_fields = ("title", "message", "recipient__email")
     readonly_fields = ("id", "created_at", "updated_at")
 

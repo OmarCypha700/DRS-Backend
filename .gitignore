@@ -11,3 +11,8 @@ media/
 .claude
 DEPLOYMENT.md
 brag-output/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/

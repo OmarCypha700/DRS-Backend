@@ -8,9 +8,6 @@ class AuditLog(BaseModel):
     Written by apps.audit.utils.log_action — never edited after creation.
     """
 
-    institution = models.ForeignKey(
-        "institutions.Institution", on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_logs"
-    )
     user = models.ForeignKey(
         "accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
