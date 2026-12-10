@@ -4,8 +4,8 @@ from apps.core.models import BaseModel
 
 
 class DocumentType(BaseModel):
-    """Managed by the Super Administrator via Django Admin only — applicants
-    and registry officers only ever read this list.
+    """What applicants can request, and its price. Managed by chosen registry
+    officers in the web app, or in Django admin.
     """
 
     name = models.CharField(max_length=255)
@@ -23,8 +23,9 @@ class DocumentType(BaseModel):
 
 
 class Program(BaseModel):
-    """Managed by the Super Administrator via Django Admin only — powers the
-    program dropdown on the applicant profile and application forms.
+    """Powers the program dropdown on the applicant profile and application
+    forms. Managed by chosen registry officers in the web app, or in Django
+    admin. Profiles and applications store the name, not a link to this row.
     """
 
     name = models.CharField(max_length=255, unique=True)

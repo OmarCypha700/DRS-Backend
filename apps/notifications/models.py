@@ -7,6 +7,7 @@ class NotificationType(models.TextChoices):
     STATUS_CHANGE = "status_change", "Status Change"
     PAYMENT_RECEIVED = "payment_received", "Payment Received"
     NEW_SUBMISSION = "new_submission", "New Submission"
+    STAFF_CHANGE = "staff_change", "Staff Change"
 
 
 class Notification(BaseModel):

@@ -1,9 +1,11 @@
 """Validation for settings whose misconfiguration would be silent and costly
-(wrong application numbers on official documents, wrong Paystack mode).
+(wrong application numbers on official documents, wrong Paystack mode, email
+that never arrives).
 Each function raises ImproperlyConfigured so the process refuses to start.
 """
 
 import re
+from email.utils import parseaddr
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -37,3 +39,16 @@ def paystack_secret_key(value, *, allow_test_keys):
             "PAYSTACK_ALLOW_TEST_KEYS=True for a non-production deployment."
         )
     return key
+
+
+def brevo_email(api_key, from_email):
+    """A wrong key type or sender is only discovered when an email fails to
+    arrive, so catch both at startup."""
+    if api_key.startswith("xsmtpsib-"):
+        raise ImproperlyConfigured("BREVO_API_KEY is an SMTP key (xsmtpsib-...); create an API key (xkeysib-...).")
+    address = parseaddr(from_email)[1]
+    if "@" not in address or address.endswith(("@localhost", "@smtp-brevo.com")):
+        raise ImproperlyConfigured(
+            "BREVO_API_KEY is set, so DEFAULT_FROM_EMAIL must be a sender verified in Brevo, "
+            "e.g. Registry <registry@example.edu>."
+        )

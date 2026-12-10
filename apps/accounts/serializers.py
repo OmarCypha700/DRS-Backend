@@ -49,8 +49,9 @@ class UserSerializer(serializers.ModelSerializer):
             "is_active",
             "date_joined",
             "profile_complete",
+            "can_manage_officers",
         )
-        read_only_fields = ("id", "role", "is_active", "date_joined")
+        read_only_fields = ("id", "role", "is_active", "date_joined", "can_manage_officers")
 
     def get_profile_complete(self, obj):
         profile = getattr(obj, "applicant_profile", None)
@@ -78,8 +79,9 @@ def _validate_django_password(value, user=None):
 
 
 class RegisterSerializer(serializers.Serializer):
-    """Applicant self-registration. Registry officers are provisioned via
-    Django Admin only — there is no self-service path for that role.
+    """Applicant self-registration. There is no self-service path to the
+    registry role: an officer is invited by another (officers.py) or made in
+    Django Admin.
     """
 
     email = serializers.EmailField()
@@ -90,7 +92,7 @@ class RegisterSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         value = value.lower()
-        if User.objects.filter(email=value).exists():
+        if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("An account with this email already exists.")
         return value
 
@@ -137,6 +139,30 @@ class ResetPasswordSerializer(serializers.Serializer):
         _validate_django_password(attrs["new_password"], user=user)
 
         attrs["user"] = user
+        return attrs
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """A signed-in user changing their own password. Needs `user` in context."""
+
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_current_password(self, value):
+        if not self.context["user"].check_password(value):
+            raise serializers.ValidationError("Your current password is incorrect.")
+        return value
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["new_password_confirm"]:
+            raise serializers.ValidationError({"new_password_confirm": "Passwords do not match."})
+        if attrs["new_password"] == attrs["current_password"]:
+            raise serializers.ValidationError({"new_password": "Choose a password you are not already using."})
+        try:
+            _validate_django_password(attrs["new_password"], user=self.context["user"])
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"new_password": exc.detail})
         return attrs
 
 

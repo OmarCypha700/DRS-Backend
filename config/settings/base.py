@@ -8,7 +8,7 @@ from pathlib import Path
 import environ
 from django.urls import reverse_lazy
 
-from .validators import application_number_prefix
+from .validators import application_number_prefix, brevo_email
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -63,7 +63,7 @@ MIDDLEWARE = [
     # dev-only convenience), and without this the Django Admin (the only UI
     # the Super Administrator role has) would render completely unstyled in
     # production. Media (user-uploaded files) is a separate concern — see
-    # the README for options there.
+    # docs/DEVELOPMENT.md for options there.
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -163,6 +163,9 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    # Tokens carry a fingerprint of the password hash, so changing or resetting
+    # a password signs out every session that was opened with the old one.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 # ---------------------------------------------------------------------------
@@ -201,6 +204,18 @@ APPLICATION_NUMBER_PREFIX = application_number_prefix(env("APPLICATION_NUMBER_PR
 # without payments; prod.py requires and validates it.
 PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="")
 PAYSTACK_CURRENCY = env("PAYSTACK_CURRENCY", default="GHS")
+
+# ---------------------------------------------------------------------------
+# Email. With BREVO_API_KEY set, mail goes out through Brevo in dev and prod.
+# Without it, dev.py prints mail to the console and prod.py uses SMTP.
+# ---------------------------------------------------------------------------
+BREVO_API_KEY = env("BREVO_API_KEY", default="").strip()
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="") or "webmaster@localhost"
+# Seconds. A mail server that never answers must fail the request, not hang it.
+EMAIL_TIMEOUT = 10
+if BREVO_API_KEY:
+    brevo_email(BREVO_API_KEY, DEFAULT_FROM_EMAIL)
+    EMAIL_BACKEND = "apps.core.mail.BrevoEmailBackend"
 
 # ---------------------------------------------------------------------------
 # Web Push (VAPID) — one push identity per deployment. When the private key

@@ -26,6 +26,8 @@ def _create(*, recipient, notification_type, title, message, application=None):
 
 def _send_push(notification):
     url = f"/applications/{notification.application_id}" if notification.application_id else "/notifications"
+    if notification.notification_type == NotificationType.STAFF_CHANGE:
+        url = "/registry/officers"
     unread_count = Notification.objects.filter(recipient=notification.recipient, is_read=False).count()
     try:
         send_web_push(
@@ -118,3 +120,12 @@ def notify_new_submission(application):
         for officer in officers
     ]
     return notifications
+
+
+def notify_officer_change(*, title, message, excluding=()):
+    """Registry-facing: someone's officer access was given or taken away."""
+    officers = User.objects.filter(role=UserRole.REGISTRY_OFFICER, is_active=True).exclude(pk__in=excluding)
+    return [
+        _create(recipient=officer, notification_type=NotificationType.STAFF_CHANGE, title=title, message=message)
+        for officer in officers
+    ]

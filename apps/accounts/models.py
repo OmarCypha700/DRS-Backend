@@ -22,6 +22,13 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
     phone = models.CharField(max_length=32, blank=True)
 
     role = models.CharField(max_length=20, choices=UserRole.choices, null=True, blank=True)
+    # Set only in Django admin: nothing in the API writes it, so officers
+    # cannot give it to themselves or each other.
+    can_manage_officers = models.BooleanField(
+        "Can manage officers",
+        default=False,
+        help_text="Lets a registry officer invite, deactivate and restore other officers.",
+    )
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)

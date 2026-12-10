@@ -3,6 +3,8 @@ import os
 # base.py reads SECRET_KEY with no default so a misconfigured deploy fails
 # loud; CI has no .env file, so seed a throwaway key before importing it.
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-production")
+# Overrides a developer's .env, so no test run can send real email.
+os.environ["BREVO_API_KEY"] = ""
 
 from .base import *  # noqa: E402,F401,F403
 

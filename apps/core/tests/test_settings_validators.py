@@ -1,7 +1,7 @@
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
-from config.settings.validators import application_number_prefix, paystack_secret_key
+from config.settings.validators import application_number_prefix, brevo_email, paystack_secret_key
 
 
 @pytest.mark.parametrize(
@@ -36,3 +36,18 @@ def test_test_key_is_rejected_in_production_unless_explicitly_allowed():
 def test_wrong_kinds_of_key_are_rejected(raw, message):
     with pytest.raises(ImproperlyConfigured, match=message):
         paystack_secret_key(raw, allow_test_keys=True)
+
+
+def test_a_brevo_api_key_with_a_real_sender_is_accepted():
+    brevo_email("xkeysib-abc", "Registry <registry@example.edu>")
+
+
+def test_a_brevo_smtp_key_is_rejected():
+    with pytest.raises(ImproperlyConfigured, match="SMTP key"):
+        brevo_email("xsmtpsib-abc", "registry@example.edu")
+
+
+@pytest.mark.parametrize("sender", ["", "webmaster@localhost", "8a1b2c@smtp-brevo.com", "not-an-address"])
+def test_brevo_needs_a_usable_sender(sender):
+    with pytest.raises(ImproperlyConfigured, match="DEFAULT_FROM_EMAIL"):
+        brevo_email("xkeysib-abc", sender)

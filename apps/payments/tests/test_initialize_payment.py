@@ -55,6 +55,20 @@ def test_initialize_uses_configured_key_and_currency(client_for, settings, price
     assert settings.PAYSTACK_SECRET_KEY not in response.content.decode()
 
 
+def test_a_draft_holding_a_hidden_document_cannot_be_paid_for(client_for, priced_draft, fake_paystack):
+    document_type = priced_draft.items.get().document_type
+    document_type.is_active = False
+    document_type.save()
+
+    response = _initialize(client_for, priced_draft)
+
+    assert response.status_code == 400
+    # The web app shows exactly this message to the applicant.
+    assert document_type.name in response.json()["error"]["message"]
+    assert fake_paystack == []
+    assert not Payment.objects.exists()
+
+
 def test_initialize_without_secret_key_returns_503_and_creates_no_payment(client_for, settings, priced_draft):
     settings.PAYSTACK_SECRET_KEY = ""
 

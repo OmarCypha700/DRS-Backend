@@ -270,6 +270,18 @@ NON_SETTABLE_STATUSES = {ApplicationStatus.DRAFT}
 TERMINAL_STATUSES = {ApplicationStatus.READY, ApplicationStatus.REJECTED}
 
 
+def ensure_documents_still_offered(application):
+    """A draft can outlive a document type the registry has since hidden. It
+    must not be paid for or submitted until the applicant takes that out.
+    """
+    withdrawn = application.items.filter(document_type__is_active=False).order_by("document_type__name")
+    names = list(withdrawn.values_list("document_type__name", flat=True).distinct())
+    if names:
+        raise serializers.ValidationError(
+            f"No longer offered: {', '.join(names)}. Save your application again to drop what is unavailable, then try again."
+        )
+
+
 def validate_status_transition(application, new_status):
     """Shared by the single and bulk registry status-update paths so they
     can't drift apart. Raises serializers.ValidationError; returns nothing.

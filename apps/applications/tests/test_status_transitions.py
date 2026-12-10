@@ -128,6 +128,21 @@ def test_applicant_can_submit_free_draft(client_for, applicant, officer, make_ap
     assert Notification.objects.filter(recipient=officer, notification_type=NotificationType.NEW_SUBMISSION).exists()
 
 
+def test_a_free_draft_holding_a_hidden_document_cannot_be_submitted(client_for, applicant, make_application):
+    application = make_application(status=ApplicationStatus.DRAFT, total_amount=Decimal("0.00"))
+    item = ApplicationItemFactory(application=application, price=Decimal("0.00"))
+    item.document_type.is_active = False
+    item.document_type.save()
+
+    response = client_for(applicant).post(reverse("application-submit", args=[application.id]))
+
+    assert response.status_code == 400
+    assert item.document_type.name in response.json()["error"]["message"]
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.DRAFT
+    assert not StatusHistory.objects.exists()
+
+
 def test_applicant_cannot_submit_draft_without_items(client_for, applicant, make_application):
     draft = make_application(ApplicationStatus.DRAFT)
 

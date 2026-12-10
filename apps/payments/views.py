@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from apps.applications.constants import ApplicationStatus, PaymentStatus
 from apps.applications.models import Application
+from apps.applications.serializers import ensure_documents_still_offered
 from apps.audit.utils import log_action
 from apps.core.permissions import IsApplicant
 from apps.notifications.services import notify_new_submission, notify_payment_received
@@ -121,6 +122,9 @@ class InitializePaymentView(APIView):
             return Response(
                 {"detail": "This application has already been paid for."}, status=status.HTTP_400_BAD_REQUEST
             )
+        # Only starting a checkout is refused. Money Paystack has already taken
+        # is still recorded by the webhook and verification.
+        ensure_documents_still_offered(application)
 
         if not settings.PAYSTACK_SECRET_KEY:
             return Response(

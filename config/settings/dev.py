@@ -17,4 +17,5 @@ AUTH_COOKIE_SECURE = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+if not BREVO_API_KEY:  # noqa: F405 - base.py picks Brevo when the key is set
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

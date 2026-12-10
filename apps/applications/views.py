@@ -23,6 +23,7 @@ from .serializers import (
     RegistryApplicationDetailSerializer,
     RegistryApplicationListSerializer,
     RegistryStatusUpdateSerializer,
+    ensure_documents_still_offered,
     validate_status_transition,
 )
 
@@ -123,6 +124,7 @@ class ApplicationViewSet(ModelViewSet):
             raise PermissionDenied("Only draft applications can be submitted.")
         if not application.items.exists():
             raise PermissionDenied("An application must include at least one document before it can be submitted.")
+        ensure_documents_still_offered(application)
         if application.total_amount > 0:
             raise PermissionDenied("This application requires payment. Use Pay and Submit.")
 

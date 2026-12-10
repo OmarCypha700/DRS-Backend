@@ -31,3 +31,15 @@ class IsOwner(BasePermission):
 class ReadOnly(BasePermission):
     def has_permission(self, request, view):
         return request.method in SAFE_METHODS
+
+
+class IsRegistryManager(IsRegistryOfficer):
+    """An officer chosen in Django admin (`User.can_manage_officers`) to change
+    who has access and what applicants can request.
+    """
+
+    message = "Only officers chosen as managers can do this."
+
+    def has_permission(self, request, view):
+        # Read from the user on every request, so removing it applies at once.
+        return super().has_permission(request, view) and request.user.can_manage_officers
